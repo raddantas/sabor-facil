@@ -107,20 +107,6 @@ app.post('/api/receitas', (req, res) => {
   });
 });
 
-  const sql = `INSERT INTO receitas (titulo, categoria, tempoPreparo, ingredientes, modoPreparo, status) VALUES (?, ?, ?, ?, ?, 'pendente')`;
-  db.run(sql, [titulo, categoria, tempoPreparo, ingredientes, modoPreparo], function (err) {
-    if (err) return res.status(500).json({ erro: err.message });
-    res.status(201).json({
-      id: this.lastID,
-      titulo,
-      categoria,
-      tempoPreparo,
-      ingredientes,
-      modoPreparo,
-      status: 'pendente'
-    });
-  });
-
 app.patch('/api/receitas/:id/aprovar', (req, res) => {
   const { id } = req.params;
   db.run("UPDATE receitas SET status = 'aprovada' WHERE id = ?", [id], function (err) {

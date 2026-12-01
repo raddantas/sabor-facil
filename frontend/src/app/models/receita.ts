@@ -4,11 +4,12 @@ export type StatusReceita = 'pendente' | 'aprovada';
 export class Receita {
   id?: number;
   nome = '';
+  titulo?: string;
   categoria: Categoria = 'doce';
   ingredientes: string[] = [];
   modoPreparo = '';
-  tempoPreparo = 0;
-  porcoes = 1;
+  tempoPreparo: number | string = 0;
+  porcoes: number | string = 1;
   autor = '';
   status: StatusReceita = 'pendente';
   criadoEm?: string;
