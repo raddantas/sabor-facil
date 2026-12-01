@@ -1,4 +1,4 @@
-node_modules/
-.angular/
-dist/
-database.sqlite
+**/node_modules/
+**/.angular/
+**/dist/
+**/database.sqlite
