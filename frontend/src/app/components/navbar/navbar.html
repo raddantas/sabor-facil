@@ -1,3 +1,8 @@
-<nav class="navbar navbar-dark bg-dark px-3 mb-4">
-  <a class="navbar-brand" href="#">Sabor Fácil</a>
+<nav class="navbar navbar-expand navbar-dark navbar-sabor px-3">
+  <a class="navbar-brand" routerLink="/">Sabor Fácil</a>
+  <div class="navbar-nav ms-auto flex-wrap">
+    <a class="nav-link" routerLink="/" routerLinkActive="active" [routerLinkActiveOptions]="{ exact: true }">Início</a>
+    <a class="nav-link" routerLink="/pesquisa" routerLinkActive="active">Pesquisar</a>
+    <a class="nav-link" routerLink="/nova-receita" routerLinkActive="active">Enviar receita</a>
+  </div>
 </nav>

@@ -1,9 +1,12 @@
 const express = require('express');
 const cors = require('cors');
 const sqlite3 = require('sqlite3').verbose();
+const DADOS_INICIAIS = require('./dados-iniciais');
 
 const app = express();
 const PORT = 3000;
+const CATEGORIAS = ['doce', 'salgado', 'bebida'];
+const STATUS = ['pendente', 'aprovada'];
 
 app.use(cors());
 app.use(express.json());
@@ -17,17 +20,25 @@ const db = new sqlite3.Database('./database.sqlite', (err) => {
   }
 });
 
+// os ingredientes são guardados como texto JSON no banco
+// e voltam para o front-end como lista (array)
+function converterLinha(row) {
+  return { ...row, ingredientes: JSON.parse(row.ingredientes) };
+}
+
 function criarTabela() {
   const sql = `
     CREATE TABLE IF NOT EXISTS receitas (
       id INTEGER PRIMARY KEY AUTOINCREMENT,
-      titulo TEXT NOT NULL,
+      nome TEXT NOT NULL,
       categoria TEXT NOT NULL,
-      tempoPreparo TEXT NOT NULL,
-      porcoes TEXT NOT NULL,
       ingredientes TEXT NOT NULL,
       modoPreparo TEXT NOT NULL,
-      status TEXT DEFAULT 'pendente'
+      tempoPreparo INTEGER NOT NULL,
+      porcoes INTEGER NOT NULL,
+      autor TEXT NOT NULL,
+      status TEXT NOT NULL DEFAULT 'pendente',
+      criadoEm TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP
     )
   `;
 
@@ -43,35 +54,79 @@ function criarTabela() {
 function inserirDadosIniciais() {
   db.get('SELECT COUNT(*) AS total FROM receitas', (err, row) => {
     if (!err && row.total === 0) {
-      const insert = `INSERT INTO receitas (titulo, categoria, tempoPreparo, porcoes, ingredientes, modoPreparo, status) VALUES (?, ?, ?, ?, ?, ?, ?)`;
-      db.run(insert, ['Bolo de Cenoura', 'Doces', '45 min', '8 porções', '3 cenouras, 4 ovos, 2 xícaras de açúcar, 2 xícaras de farinha, 1 colher de fermento', 'Bata as cenouras e ovos no liquidificador, misture os secos e asse a 180°C.', 'aprovada']);
-      db.run(insert, ['Pão de Queijo Rápido', 'Salgados', '30 min', '12 porções', '2 xícaras de polvilho doce, 1 caixa de creme de leite, 200g de queijo ralado', 'Misture tudo até dar ponto de enrolar e asse por 25 minutos.', 'aprovada']);
-      db.run(insert, ['Suco Verde Detox', 'Bebidas', '5 min', '2 porções', '1 folha de couve, 1 maçã, suco de 1 limão, 200ml de água gelada', 'Bata tudo no liquidificador e sirva sem coar.', 'pendente']);
+      const insert = `INSERT INTO receitas (nome, categoria, ingredientes, modoPreparo, tempoPreparo, porcoes, autor, status)
+                      VALUES (?, ?, ?, ?, ?, ?, ?, ?)`;
+      for (const r of DADOS_INICIAIS) {
+        db.run(insert, [r.nome, r.categoria, JSON.stringify(r.ingredientes), r.modoPreparo, r.tempoPreparo, r.porcoes, r.autor, r.status]);
+      }
       console.log('Receitas iniciais cadastradas!');
     }
   });
 }
 
+// confere os dados enviados pelo formulário (o front-end também valida,
+// mas a API não pode confiar só nele)
+function validarReceita(body) {
+  const { nome, categoria, ingredientes, modoPreparo, tempoPreparo, porcoes, autor } = body;
+  const erros = [];
+
+  if (typeof nome !== 'string' || nome.trim().length < 3 || nome.trim().length > 80) {
+    erros.push('O nome deve ter entre 3 e 80 caracteres.');
+  }
+  if (!CATEGORIAS.includes(categoria)) {
+    erros.push('Categoria inválida.');
+  }
+  if (!Array.isArray(ingredientes) || ingredientes.length === 0 ||
+      ingredientes.some((i) => typeof i !== 'string' || i.trim() === '')) {
+    erros.push('Informe pelo menos um ingrediente.');
+  }
+  if (typeof modoPreparo !== 'string' || modoPreparo.trim().length < 10) {
+    erros.push('O modo de preparo deve ter pelo menos 10 caracteres.');
+  }
+  if (!Number.isInteger(tempoPreparo) || tempoPreparo < 1 || tempoPreparo > 1440) {
+    erros.push('O tempo de preparo deve ser um número inteiro entre 1 e 1440 minutos.');
+  }
+  if (!Number.isInteger(porcoes) || porcoes < 1 || porcoes > 100) {
+    erros.push('As porções devem ser um número inteiro entre 1 e 100.');
+  }
+  if (typeof autor !== 'string' || autor.trim().length < 2 || autor.trim().length > 50) {
+    erros.push('O nome do autor deve ter entre 2 e 50 caracteres.');
+  }
+  return erros;
+}
+
+// GET /api/receitas?status=aprovada&categoria=doce&nome=bolo
 app.get('/api/receitas', (req, res) => {
-  const { categoria } = req.query;
-  let sql = "SELECT * FROM receitas WHERE status = 'aprovada'";
-  const params = [];
+  const status = req.query.status || 'aprovada';
+  const { categoria, nome } = req.query;
+
+  if (!STATUS.includes(status)) {
+    return res.status(400).json({ mensagem: 'Status inválido.' });
+  }
+
+  let sql = 'SELECT * FROM receitas WHERE status = ?';
+  const params = [status];
 
   if (categoria) {
-    sql += " AND LOWER(categoria) LIKE LOWER(?)";
-    params.push(`${categoria}%`);
+    sql += ' AND categoria = ?';
+    params.push(categoria);
   }
+  if (nome) {
+    sql += ' AND LOWER(nome) LIKE LOWER(?)';
+    params.push(`%${nome}%`);
+  }
+  sql += ' ORDER BY nome';
 
   db.all(sql, params, (err, rows) => {
     if (err) return res.status(500).json({ erro: err.message });
-    res.json(rows);
+    res.json(rows.map(converterLinha));
   });
 });
 
 app.get('/api/receitas/pendentes', (req, res) => {
-  db.all("SELECT * FROM receitas WHERE status = 'pendente'", [], (err, rows) => {
+  db.all("SELECT * FROM receitas WHERE status = 'pendente' ORDER BY nome", [], (err, rows) => {
     if (err) return res.status(500).json({ erro: err.message });
-    res.json(rows);
+    res.json(rows.map(converterLinha));
   });
 });
 
@@ -80,39 +135,40 @@ app.get('/api/receitas/:id', (req, res) => {
   db.get('SELECT * FROM receitas WHERE id = ?', [id], (err, row) => {
     if (err) return res.status(500).json({ erro: err.message });
     if (!row) return res.status(404).json({ mensagem: 'Receita não encontrada.' });
-    res.json(row);
+    res.json(converterLinha(row));
   });
 });
 
 app.post('/api/receitas', (req, res) => {
-  const { titulo, categoria, tempoPreparo, porcoes, ingredientes, modoPreparo } = req.body;
-
-  if (!titulo || !categoria || !tempoPreparo || !porcoes || !ingredientes || !modoPreparo) {
-    return res.status(400).json({ mensagem: 'Todos os campos são obrigatórios.' });
+  const erros = validarReceita(req.body);
+  if (erros.length > 0) {
+    return res.status(400).json({ mensagem: erros.join(' ') });
   }
 
-  const sql = `INSERT INTO receitas (titulo, categoria, tempoPreparo, porcoes, ingredientes, modoPreparo, status) VALUES (?, ?, ?, ?, ?, ?, 'pendente')`;
-  db.run(sql, [titulo, categoria, tempoPreparo, porcoes, ingredientes, modoPreparo], function (err) {
+  const { nome, categoria, ingredientes, modoPreparo, tempoPreparo, porcoes, autor } = req.body;
+  const sql = `INSERT INTO receitas (nome, categoria, ingredientes, modoPreparo, tempoPreparo, porcoes, autor, status)
+               VALUES (?, ?, ?, ?, ?, ?, ?, 'pendente')`;
+  const params = [nome.trim(), categoria, JSON.stringify(ingredientes.map((i) => i.trim())),
+    modoPreparo.trim(), tempoPreparo, porcoes, autor.trim()];
+
+  db.run(sql, params, function (err) {
     if (err) return res.status(500).json({ erro: err.message });
-    res.status(201).json({
-      id: this.lastID,
-      titulo,
-      categoria,
-      tempoPreparo,
-      porcoes,
-      ingredientes,
-      modoPreparo,
-      status: 'pendente'
+    db.get('SELECT * FROM receitas WHERE id = ?', [this.lastID], (err2, row) => {
+      if (err2) return res.status(500).json({ erro: err2.message });
+      res.status(201).json(converterLinha(row));
     });
   });
 });
 
 app.patch('/api/receitas/:id/aprovar', (req, res) => {
   const { id } = req.params;
-  db.run("UPDATE receitas SET status = 'aprovada' WHERE id = ?", [id], function (err) {
+  db.run("UPDATE receitas SET status = 'aprovada' WHERE id = ? AND status = 'pendente'", [id], function (err) {
     if (err) return res.status(500).json({ erro: err.message });
-    if (this.changes === 0) return res.status(404).json({ mensagem: 'Receita não encontrada.' });
-    res.json({ mensagem: 'Receita aprovada e publicada com sucesso!' });
+    if (this.changes === 0) return res.status(404).json({ mensagem: 'Receita pendente não encontrada.' });
+    db.get('SELECT * FROM receitas WHERE id = ?', [id], (err2, row) => {
+      if (err2) return res.status(500).json({ erro: err2.message });
+      res.json(converterLinha(row));
+    });
   });
 });
 

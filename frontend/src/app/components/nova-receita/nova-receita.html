@@ -1,0 +1,91 @@
+<div class="row justify-content-center">
+  <div class="col-12 col-md-10 col-lg-8">
+    <h2 class="titulo mb-1">Enviar receita</h2>
+    <p class="text-muted mb-4">Sua receita será analisada pela moderação antes de aparecer no site.</p>
+
+    @if (sucesso()) {
+      <div class="alert alert-success">
+        {{ sucesso() }} <a routerLink="/" class="alert-link">Voltar ao início</a>
+      </div>
+    }
+    @if (erro()) {
+      <div class="alert alert-danger">{{ erro() }}</div>
+    }
+
+    <form [formGroup]="form" (ngSubmit)="enviar()" novalidate class="card shadow-sm p-3 p-md-4">
+      <div class="mb-3">
+        <label for="nome" class="form-label">Nome da receita *</label>
+        <input id="nome" type="text" class="form-control" formControlName="nome"
+          [class.is-invalid]="invalido('nome')">
+        <div class="invalid-feedback">
+          @if (form.controls.nome.hasError('required')) { Informe o nome da receita. }
+          @else if (form.controls.nome.hasError('minlength')) { O nome deve ter pelo menos 3 caracteres. }
+          @else if (form.controls.nome.hasError('maxlength')) { O nome deve ter no máximo 80 caracteres. }
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col-12 col-sm-6 mb-3">
+          <label for="categoria" class="form-label">Categoria *</label>
+          <select id="categoria" class="form-select" formControlName="categoria"
+            [class.is-invalid]="invalido('categoria')">
+            <option value="" disabled>Selecione...</option>
+            @for (categoria of categorias; track categoria.valor) {
+              <option [value]="categoria.valor">{{ categoria.nome }}</option>
+            }
+          </select>
+          <div class="invalid-feedback">Escolha uma categoria.</div>
+        </div>
+
+        <div class="col-12 col-sm-6 mb-3">
+          <label for="autor" class="form-label">Seu nome *</label>
+          <input id="autor" type="text" class="form-control" formControlName="autor"
+            [class.is-invalid]="invalido('autor')">
+          <div class="invalid-feedback">
+            @if (form.controls.autor.hasError('required')) { Informe seu nome. }
+            @else if (form.controls.autor.hasError('minlength')) { O nome deve ter pelo menos 2 caracteres. }
+            @else if (form.controls.autor.hasError('maxlength')) { O nome deve ter no máximo 50 caracteres. }
+          </div>
+        </div>
+      </div>
+
+      <div class="row">
+        <div class="col-6 mb-3">
+          <label for="tempoPreparo" class="form-label">Tempo de preparo (min) *</label>
+          <input id="tempoPreparo" type="number" min="1" max="1440" step="1" class="form-control"
+            formControlName="tempoPreparo" [class.is-invalid]="invalido('tempoPreparo')">
+          <div class="invalid-feedback">Informe um número inteiro entre 1 e 1440.</div>
+        </div>
+
+        <div class="col-6 mb-3">
+          <label for="porcoes" class="form-label">Porções *</label>
+          <input id="porcoes" type="number" min="1" max="100" step="1" class="form-control"
+            formControlName="porcoes" [class.is-invalid]="invalido('porcoes')">
+          <div class="invalid-feedback">Informe um número inteiro entre 1 e 100.</div>
+        </div>
+      </div>
+
+      <div class="mb-3">
+        <label for="ingredientes" class="form-label">Ingredientes * <span class="text-muted small">(um por linha)</span></label>
+        <textarea id="ingredientes" rows="5" class="form-control" formControlName="ingredientes"
+          [class.is-invalid]="invalido('ingredientes')"
+          placeholder="2 ovos&#10;1 xícara de leite"></textarea>
+        <div class="invalid-feedback">Informe pelo menos um ingrediente.</div>
+      </div>
+
+      <div class="mb-4">
+        <label for="modoPreparo" class="form-label">Modo de preparo *</label>
+        <textarea id="modoPreparo" rows="5" class="form-control" formControlName="modoPreparo"
+          [class.is-invalid]="invalido('modoPreparo')"></textarea>
+        <div class="invalid-feedback">
+          @if (form.controls.modoPreparo.hasError('required')) { Descreva o modo de preparo. }
+          @else { O modo de preparo deve ter pelo menos 10 caracteres. }
+        </div>
+      </div>
+
+      <button type="submit" class="btn btn-danger w-100" [disabled]="enviando()">
+        {{ enviando() ? 'Enviando...' : 'Enviar receita' }}
+      </button>
+    </form>
+  </div>
+</div>

@@ -1,0 +1,31 @@
+<h2 class="titulo mb-3">Pesquisar receitas</h2>
+
+<form [formGroup]="form" (ngSubmit)="pesquisar()" novalidate class="mb-4">
+  <div class="input-group has-validation">
+    <input type="text" class="form-control" formControlName="nome" placeholder="Digite o nome da receita"
+      aria-label="Nome da receita"
+      [class.is-invalid]="form.controls.nome.invalid && form.controls.nome.touched">
+    <button type="submit" class="btn btn-danger">Pesquisar</button>
+    <div class="invalid-feedback">
+      @if (form.controls.nome.hasError('required')) { Digite um nome para pesquisar. }
+      @else if (form.controls.nome.hasError('minlength')) { Digite pelo menos 2 caracteres. }
+      @else if (form.controls.nome.hasError('maxlength')) { Use no máximo 50 caracteres. }
+    </div>
+  </div>
+</form>
+
+@if (carregando()) {
+  <p class="text-center text-muted">Pesquisando...</p>
+} @else if (erro()) {
+  <div class="alert alert-danger">{{ erro() }}</div>
+} @else if (pesquisou() && resultados().length === 0) {
+  <p class="text-center text-muted">Nenhuma receita encontrada com esse nome.</p>
+} @else {
+  <div class="row g-3">
+    @for (receita of resultados(); track receita.id) {
+      <div class="col-12 col-sm-6 col-lg-4">
+        <app-receita-card [receita]="receita" />
+      </div>
+    }
+  </div>
+}
